@@ -1,24 +1,30 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
+import { AppSidebar } from "@/components/app/AppSidebar";
+import { TopBar } from "@/components/app/TopBar";
+import { Dashboard } from "@/components/app/Dashboard";
+import { CopilotPanel } from "@/components/app/CopilotPanel";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  component: CommandCenter,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function CommandCenter() {
+  const [copilotOpen, setCopilotOpen] = useState(false);
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <SidebarProvider>
+      <div className="flex min-h-screen w-full">
+        <AppSidebar />
+        <SidebarInset className="flex flex-col min-w-0">
+          <TopBar onOpenCopilot={() => setCopilotOpen(true)} />
+          <main className="flex-1">
+            <Dashboard />
+          </main>
+        </SidebarInset>
+      </div>
+      <CopilotPanel open={copilotOpen} onOpenChange={setCopilotOpen} />
+    </SidebarProvider>
   );
 }

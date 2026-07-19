@@ -41,14 +41,16 @@ function CopilotFull() {
     setInput("");
     setLoading(true);
     try {
-      const res = await ask({ data: { messages: next } });
-      setMessages([...next, { role: "assistant", content: res.reply }]);
-    } catch {
-      setMessages([...next, { role: "assistant", content: "Copilot unavailable right now." }]);
+      const res = await ask({ data: { question: text } });
+      const reply = res.error ? `⚠️ ${res.error}` : res.text || "(no response)";
+      setMessages([...next, { role: "assistant", content: reply }]);
+    } catch (e) {
+      setMessages([...next, { role: "assistant", content: `⚠️ ${e instanceof Error ? e.message : "Request failed"}` }]);
     } finally {
       setLoading(false);
     }
   };
+
 
   return (
     <AppShell eyebrow="AI" title="Investigative Copilot">

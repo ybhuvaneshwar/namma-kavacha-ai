@@ -77,14 +77,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "Namma Kavacha — Karnataka Police Crime Intelligence" },
+      { name: "description", content: "AI-powered crime intelligence platform for Karnataka Police: FIR analytics, geospatial hotspots, link analysis, and investigator copilot." },
+      { name: "author", content: "Namma Kavacha" },
+      { property: "og:title", content: "Namma Kavacha — Crime Intelligence Platform" },
+      { property: "og:description", content: "Statewide FIR analytics, predictive policing, and AI investigation copilot for Karnataka Police." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {

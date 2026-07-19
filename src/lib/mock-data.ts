@@ -146,3 +146,83 @@ export const alerts = [
   { id: "a3", type: "Hotspot", text: "Koramangala vehicle-theft cluster up 42% MoM.", severity: "High" as const },
   { id: "a4", type: "Officer Load", text: "SI R. Prakash assigned 18 open cases (avg 7).", severity: "Low" as const },
 ];
+
+export interface PersonOfInterest {
+  id: string;
+  name: string;
+  alias?: string;
+  age: number;
+  district: string;
+  riskScore: number;
+  status: "Wanted" | "Under Watch" | "In Custody" | "Cleared";
+  linkedCases: number;
+  lastSeen: string;
+  tags: string[];
+}
+
+export const persons: PersonOfInterest[] = [
+  { id: "p1", name: "Manoj K.", alias: "Mannu", age: 32, district: "Bengaluru City", riskScore: 92, status: "Wanted", linkedCases: 7, lastSeen: "Whitefield, 2d ago", tags: ["Narcotics", "Ring Leader"] },
+  { id: "p2", name: "Rehana B.", alias: "—", age: 28, district: "Mysuru", riskScore: 78, status: "Under Watch", linkedCases: 4, lastSeen: "Nazarbad, 6h ago", tags: ["Cyber", "Money Mule"] },
+  { id: "p3", name: "Suresh P.", age: 45, district: "Mangaluru", riskScore: 64, status: "In Custody", linkedCases: 3, lastSeen: "Pandeshwar PS", tags: ["Assault"] },
+  { id: "p4", name: "Aftab S.", alias: "Chotu", age: 24, district: "Bengaluru City", riskScore: 88, status: "Wanted", linkedCases: 5, lastSeen: "KR Market, 1d ago", tags: ["Theft", "Repeat Offender"] },
+  { id: "p5", name: "Deepa R.", age: 36, district: "Hubballi-Dharwad", riskScore: 71, status: "Under Watch", linkedCases: 2, lastSeen: "Vidyanagar, 12h ago", tags: ["Fraud"] },
+  { id: "p6", name: "Vikram J.", age: 29, district: "Belagavi", riskScore: 55, status: "Cleared", linkedCases: 1, lastSeen: "Tilakwadi", tags: ["Witness"] },
+];
+
+export const linkGraph = {
+  nodes: [
+    { id: "n1", label: "Manoj K.", type: "person", x: 20, y: 30 },
+    { id: "n2", label: "Aftab S.", type: "person", x: 70, y: 20 },
+    { id: "n3", label: "Rehana B.", type: "person", x: 30, y: 75 },
+    { id: "n4", label: "FIR/BLR/00415", type: "case", x: 50, y: 45 },
+    { id: "n5", label: "KA-01-AB-2231", type: "vehicle", x: 82, y: 60 },
+    { id: "n6", label: "+91 98••••3421", type: "phone", x: 15, y: 55 },
+    { id: "n7", label: "UPI@icici", type: "account", x: 60, y: 82 },
+  ],
+  edges: [
+    { from: "n1", to: "n4", label: "accused" },
+    { from: "n2", to: "n4", label: "accused" },
+    { from: "n1", to: "n5", label: "owns" },
+    { from: "n2", to: "n5", label: "seen in" },
+    { from: "n1", to: "n6", label: "uses" },
+    { from: "n3", to: "n7", label: "controls" },
+    { from: "n4", to: "n7", label: "transaction" },
+    { from: "n3", to: "n4", label: "linked" },
+  ],
+};
+
+export const analyticsByHour = Array.from({ length: 24 }, (_, h) => ({
+  hour: `${h.toString().padStart(2, "0")}:00`,
+  incidents: Math.round(20 + 30 * Math.sin((h - 6) / 3.5) + Math.random() * 12 + (h > 18 || h < 3 ? 25 : 0)),
+}));
+
+export const clearanceRate = [
+  { district: "Bengaluru", rate: 71 },
+  { district: "Mysuru", rate: 66 },
+  { district: "Mangaluru", rate: 74 },
+  { district: "Hubballi", rate: 62 },
+  { district: "Belagavi", rate: 69 },
+  { district: "Kalaburagi", rate: 58 },
+];
+
+export const reports = [
+  { id: "r1", title: "Weekly Crime Digest — Bengaluru City", type: "Recurring", generatedAt: "2026-07-18", author: "Analytics Bot", pages: 24 },
+  { id: "r2", title: "UPI Phishing Ring — Deep Dive", type: "Investigation", generatedAt: "2026-07-17", author: "Insp. K. Anitha", pages: 42 },
+  { id: "r3", title: "Narcotics Corridor Analysis — Coastal KA", type: "Intelligence", generatedAt: "2026-07-15", author: "SIT Unit 3", pages: 68 },
+  { id: "r4", title: "Overdue Investigations Audit — Q2", type: "Compliance", generatedAt: "2026-07-12", author: "IG Office", pages: 18 },
+  { id: "r5", title: "Cyber Fraud Trend Report — H1 2026", type: "Analytics", generatedAt: "2026-07-10", author: "Cyber Cell HQ", pages: 96 },
+];
+
+export const roles = [
+  { role: "Investigator", users: 4218, permissions: ["view_case", "edit_case", "add_evidence"], scope: "Assigned cases" },
+  { role: "Analyst", users: 312, permissions: ["view_all_cases", "run_analytics", "export_report"], scope: "District" },
+  { role: "Supervisor", users: 186, permissions: ["approve_chargesheet", "reassign", "view_audit"], scope: "Sub-division" },
+  { role: "Admin", users: 24, permissions: ["manage_users", "manage_roles", "system_config"], scope: "Statewide" },
+];
+
+export const auditLog = [
+  { id: "l1", who: "SI R. Prakash", action: "Updated FIR/2026/BLR/00421", when: "2 min ago", ip: "10.42.1.18" },
+  { id: "l2", who: "Insp. K. Anitha", action: "Added evidence to FIR/2026/MYS/00119", when: "18 min ago", ip: "10.44.2.7" },
+  { id: "l3", who: "ACP S. Rao", action: "Approved chargesheet FIR/2026/BLR/00415", when: "1 h ago", ip: "10.42.9.2" },
+  { id: "l4", who: "Admin Console", action: "Role 'Analyst' granted to 3 users", when: "3 h ago", ip: "10.10.0.4" },
+];

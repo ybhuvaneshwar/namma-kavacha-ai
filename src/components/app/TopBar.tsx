@@ -7,17 +7,20 @@ import { Search, Bell, Command, Sparkles } from "lucide-react";
 
 interface TopBarProps {
   onOpenCopilot: () => void;
+  eyebrow?: string;
+  title?: string;
 }
 
-export function TopBar({ onOpenCopilot }: TopBarProps) {
+export function TopBar({ onOpenCopilot, eyebrow = "Command Center", title = "Statewide Situation Overview" }: TopBarProps) {
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/70 px-4 backdrop-blur-xl">
       <SidebarTrigger className="text-foreground" />
 
       <div className="hidden md:flex flex-col leading-tight">
-        <span className="text-xs font-medium text-muted-foreground">Command Center</span>
-        <span className="text-sm font-semibold tracking-tight">Statewide Situation Overview</span>
+        <span className="text-xs font-medium text-muted-foreground">{eyebrow}</span>
+        <span className="text-sm font-semibold tracking-tight">{title}</span>
       </div>
+
 
       <div className="ml-auto flex flex-1 max-w-xl items-center gap-2">
         <div className="relative flex-1">

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -15,35 +16,72 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  ShieldAlert,
-  Activity,
-  MapPin,
-  Clock,
-  Users,
-} from "lucide-react";
-import { alerts, crimeByCategory, crimeTrend, districtHotspots, kpis, recentFIRs, type Severity } from "@/lib/mock-data";
+import { Activity, Clock, MapPin, ShieldAlert } from "lucide-react";
+import { useCases, type CaseRecord } from "@/lib/data-store";
+import { DataToolbar } from "@/components/app/DataToolbar";
 
 const CHART_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 
-const severityStyles: Record<Severity, string> = {
-  Low: "bg-muted text-muted-foreground border-border",
-  Medium: "bg-accent/15 text-accent border-accent/30",
-  High: "bg-warning/15 text-warning border-warning/30",
-  Critical: "bg-destructive/15 text-destructive border-destructive/30",
-};
+function monthKey(d: string) {
+  const [y, m] = d.split("-");
+  return `${y}-${m}`;
+}
+const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function fmtTime(iso: string) {
-  const d = new Date(iso);
-  return d.toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+function buildTrend(cases: CaseRecord[]) {
+  const byMonth = new Map<string, { registered: number; closed: number }>();
+  for (const c of cases) {
+    const k = monthKey(c.registeredDate);
+    const cur = byMonth.get(k) ?? { registered: 0, closed: 0 };
+    cur.registered++;
+    if (c.status === "Closed" || c.status === "Chargesheet Filed") cur.closed++;
+    byMonth.set(k, cur);
+  }
+  return Array.from(byMonth.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => ({ month: MONTH_LABELS[parseInt(k.split("-")[1], 10) - 1] ?? k, ...v }));
 }
 
 export function Dashboard() {
+  const { cases } = useCases();
+
+  const kpis = useMemo(() => {
+    const total = cases.length;
+    const active = cases.filter((c) => c.status === "Under Investigation").length;
+    const cs = cases.filter((c) => c.status === "Chargesheet Filed").length;
+    const closed = cases.filter((c) => c.status === "Closed").length;
+    return [
+      { label: "Total FIRs", value: total.toString(), hint: "in registry" },
+      { label: "Under Investigation", value: active.toString(), hint: `${total ? Math.round((active / total) * 100) : 0}% of total` },
+      { label: "Chargesheet Filed", value: cs.toString(), hint: "cases progressing" },
+      { label: "Closed", value: closed.toString(), hint: "resolved" },
+    ];
+  }, [cases]);
+
+  const trend = useMemo(() => buildTrend(cases), [cases]);
+
+  const byCategory = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const c of cases) map.set(c.crimeCategory, (map.get(c.crimeCategory) ?? 0) + 1);
+    return Array.from(map.entries()).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+  }, [cases]);
+
+  const districts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const c of cases) map.set(c.district, (map.get(c.district) ?? 0) + 1);
+    const max = Math.max(1, ...map.values());
+    return Array.from(map.entries())
+      .map(([district, count]) => ({ district, count, pct: (count / max) * 100 }))
+      .sort((a, b) => b.count - a.count);
+  }, [cases]);
+
+  const recent = useMemo(
+    () => [...cases].sort((a, b) => b.registeredDate.localeCompare(a.registeredDate)).slice(0, 6),
+    [cases],
+  );
+
   return (
     <div className="p-4 md:p-6 space-y-6">
-      {/* Hero header */}
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-widest">
@@ -51,64 +89,42 @@ export function Dashboard() {
             Live · Karnataka statewide feed
           </div>
           <h1 className="mt-1 text-2xl md:text-3xl font-semibold tracking-tight">
-            Good morning, <span className="gradient-text">ACP Rajshekar</span>
+            Command Center · <span className="gradient-text">{cases.length} FIRs</span>
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            37 new FIRs since your last visit · 5 critical alerts require review
+            Everything below updates the moment you add a case or import an Excel file.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="bg-muted/40">
-            <Clock className="h-3 w-3 mr-1" /> Updated just now
-          </Badge>
-          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/30">
-            <ShieldAlert className="h-3 w-3 mr-1" /> Threat Level: Elevated
-          </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline" className="bg-muted/40"><Clock className="h-3 w-3 mr-1" /> Updated just now</Badge>
+          <DataToolbar />
         </div>
       </div>
 
-      {/* KPI row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {kpis.map((k) => (
           <Card key={k.label} className="glass-panel">
             <CardContent className="p-4">
               <div className="text-xs text-muted-foreground uppercase tracking-wider">{k.label}</div>
-              <div className="mt-1 flex items-baseline justify-between">
-                <div className="text-2xl font-semibold tracking-tight">{k.value}</div>
-                <span
-                  className={`inline-flex items-center text-xs font-medium ${
-                    k.trend === "up" ? "text-success" : "text-destructive"
-                  }`}
-                >
-                  {k.trend === "up" ? (
-                    <ArrowUpRight className="h-3 w-3" />
-                  ) : (
-                    <ArrowDownRight className="h-3 w-3" />
-                  )}
-                  {k.delta}
-                </span>
-              </div>
+              <div className="mt-1 text-2xl font-semibold tracking-tight">{k.value}</div>
               <div className="mt-1 text-[11px] text-muted-foreground">{k.hint}</div>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      {/* Charts row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card className="glass-panel lg:col-span-2">
           <CardHeader className="pb-2 flex-row items-center justify-between space-y-0">
             <div>
-              <CardTitle className="text-base">Crime Registration vs Closure</CardTitle>
-              <p className="text-xs text-muted-foreground mt-0.5">Rolling 9-month trend</p>
+              <CardTitle className="text-base">Registration vs Progression</CardTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">By month of registration</p>
             </div>
-            <Badge variant="outline" className="text-[10px]">
-              <Activity className="h-3 w-3 mr-1" /> Live
-            </Badge>
+            <Badge variant="outline" className="text-[10px]"><Activity className="h-3 w-3 mr-1" /> Live</Badge>
           </CardHeader>
           <CardContent className="h-[260px] p-2">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={crimeTrend} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+              <AreaChart data={trend} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
                 <defs>
                   <linearGradient id="reg" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.5} />
@@ -121,15 +137,8 @@ export function Dashboard() {
                 </defs>
                 <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
                 <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={11} />
-                <YAxis stroke="var(--muted-foreground)" fontSize={11} />
-                <Tooltip
-                  contentStyle={{
-                    background: "var(--popover)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
-                />
+                <YAxis stroke="var(--muted-foreground)" fontSize={11} allowDecimals={false} />
+                <Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }} />
                 <Area type="monotone" dataKey="registered" stroke="var(--chart-1)" fill="url(#reg)" strokeWidth={2} />
                 <Area type="monotone" dataKey="closed" stroke="var(--chart-2)" fill="url(#cls)" strokeWidth={2} />
               </AreaChart>
@@ -140,42 +149,24 @@ export function Dashboard() {
         <Card className="glass-panel">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Crime Category Mix</CardTitle>
-            <p className="text-xs text-muted-foreground">Last 30 days</p>
+            <p className="text-xs text-muted-foreground">All registered FIRs</p>
           </CardHeader>
           <CardContent className="h-[260px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie
-                  data={crimeByCategory}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={50}
-                  outerRadius={85}
-                  paddingAngle={2}
-                  stroke="var(--background)"
-                >
-                  {crimeByCategory.map((_, i) => (
+                <Pie data={byCategory} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={2} stroke="var(--background)">
+                  {byCategory.map((_, i) => (
                     <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip
-                  contentStyle={{
-                    background: "var(--popover)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
-                />
+                <Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }} />
               </PieChart>
             </ResponsiveContainer>
             <div className="grid grid-cols-2 gap-1 -mt-4 text-[11px]">
-              {crimeByCategory.map((c, i) => (
-                <div key={c.name} className="flex items-center gap-1.5 text-muted-foreground">
-                  <span
-                    className="inline-block h-2 w-2 rounded-full"
-                    style={{ background: CHART_COLORS[i % CHART_COLORS.length] }}
-                  />
-                  {c.name}
+              {byCategory.map((c, i) => (
+                <div key={c.name} className="flex items-center gap-1.5 text-muted-foreground truncate">
+                  <span className="inline-block h-2 w-2 rounded-full" style={{ background: CHART_COLORS[i % CHART_COLORS.length] }} />
+                  <span className="truncate">{c.name}</span>
                 </div>
               ))}
             </div>
@@ -183,12 +174,11 @@ export function Dashboard() {
         </Card>
       </div>
 
-      {/* Middle row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card className="glass-panel lg:col-span-2">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Recent FIRs</CardTitle>
-            <p className="text-xs text-muted-foreground">Statewide, most recent first</p>
+            <p className="text-xs text-muted-foreground">Most recent first</p>
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
@@ -196,50 +186,31 @@ export function Dashboard() {
                 <thead>
                   <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground border-b border-border">
                     <th className="px-4 py-2 font-medium">FIR</th>
-                    <th className="px-4 py-2 font-medium">District · PS</th>
-                    <th className="px-4 py-2 font-medium">Severity</th>
+                    <th className="px-4 py-2 font-medium">District</th>
+                    <th className="px-4 py-2 font-medium">Status</th>
                     <th className="px-4 py-2 font-medium">Officer</th>
-                    <th className="px-4 py-2 font-medium">Registered</th>
+                    <th className="px-4 py-2 font-medium">Date</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {recentFIRs.map((f) => (
+                  {recent.map((f) => (
                     <tr key={f.id} className="border-b border-border/50 hover:bg-muted/30 transition">
                       <td className="px-4 py-3">
-                        <div className="font-mono text-[11px] text-muted-foreground">{f.firNumber}</div>
-                        <div className="font-medium">{f.title}</div>
-                        <div className="mt-1 flex gap-1 flex-wrap">
-                          {f.actSections.map((s) => (
-                            <span
-                              key={s}
-                              className="text-[10px] font-mono rounded bg-muted/60 border border-border px-1.5 py-0.5 text-muted-foreground"
-                            >
-                              {s}
-                            </span>
-                          ))}
-                        </div>
+                        <div className="font-mono text-[11px] text-muted-foreground">{f.crimeNo}</div>
+                        <div className="font-medium">{f.briefFacts}</div>
                       </td>
                       <td className="px-4 py-3 text-xs">
                         <div className="flex items-center gap-1"><MapPin className="h-3 w-3 text-muted-foreground" />{f.district}</div>
                         <div className="text-muted-foreground">{f.policeStation}</div>
                       </td>
-                      <td className="px-4 py-3">
-                        <Badge variant="outline" className={severityStyles[f.severity]}>
-                          {f.severity}
-                        </Badge>
-                        <div className="mt-1 text-[11px] text-muted-foreground">{f.status}</div>
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        {f.officer}
-                        <div className="text-muted-foreground flex items-center gap-1 mt-0.5">
-                          <Users className="h-3 w-3" /> {f.victims}V · {f.accused}A
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                        {fmtTime(f.registeredAt)}
-                      </td>
+                      <td className="px-4 py-3 text-xs">{f.status}</td>
+                      <td className="px-4 py-3 text-xs">{f.officer}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{f.registeredDate}</td>
                     </tr>
                   ))}
+                  {!recent.length && (
+                    <tr><td colSpan={5} className="text-center text-sm text-muted-foreground py-10">No cases yet. Add one or import an Excel file.</td></tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -248,70 +219,46 @@ export function Dashboard() {
 
         <Card className="glass-panel">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">AI Alerts</CardTitle>
-            <p className="text-xs text-muted-foreground">Detected in the last 24 hours</p>
+            <CardTitle className="text-base">District Hotspots</CardTitle>
+            <p className="text-xs text-muted-foreground">By FIR volume</p>
           </CardHeader>
-          <CardContent className="space-y-2.5">
-            {alerts.map((a) => (
-              <div
-                key={a.id}
-                className="rounded-lg border border-border bg-muted/30 p-3 hover:border-primary/40 transition"
-              >
-                <div className="flex items-center justify-between">
-                  <Badge variant="outline" className={severityStyles[a.severity]}>
-                    {a.type}
-                  </Badge>
-                  <span className="text-[10px] text-muted-foreground">{a.severity}</span>
+          <CardContent className="space-y-2">
+            {districts.map((d) => (
+              <div key={d.district} className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium">{d.district}</span>
+                  <span className="text-muted-foreground">{d.count}</span>
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed">{a.text}</p>
+                <Progress value={d.pct} className="h-1.5" />
               </div>
             ))}
+            {!districts.length && (
+              <div className="text-sm text-muted-foreground text-center py-6">No data</div>
+            )}
           </CardContent>
         </Card>
       </div>
 
-      {/* District hotspots */}
       <Card className="glass-panel">
         <CardHeader className="pb-2">
-          <CardTitle className="text-base">District Hotspots</CardTitle>
-          <p className="text-xs text-muted-foreground">Case volume · month-over-month change</p>
+          <CardTitle className="text-base">Category Breakdown</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="h-[220px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={districtHotspots} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
-                <XAxis dataKey="district" stroke="var(--muted-foreground)" fontSize={10} tick={{ dy: 4 }} interval={0} angle={-15} height={45} />
-                <YAxis stroke="var(--muted-foreground)" fontSize={11} />
-                <Tooltip
-                  contentStyle={{
-                    background: "var(--popover)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
-                />
-                <Bar dataKey="cases" fill="var(--chart-1)" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="space-y-2">
-            {districtHotspots.map((d) => (
-              <div key={d.district} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium">{d.district}</span>
-                  <span className={d.change >= 0 ? "text-destructive" : "text-success"}>
-                    {d.change >= 0 ? "+" : ""}
-                    {d.change}%
-                  </span>
-                </div>
-                <Progress value={(d.cases / 3500) * 100} className="h-1.5" />
-                <div className="text-[10px] text-muted-foreground">{d.cases.toLocaleString()} cases</div>
-              </div>
-            ))}
-          </div>
+        <CardContent className="h-[240px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={byCategory} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+              <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+              <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} />
+              <YAxis stroke="var(--muted-foreground)" fontSize={11} allowDecimals={false} />
+              <Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }} />
+              <Bar dataKey="value" fill="var(--chart-1)" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
         </CardContent>
       </Card>
+
+      <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+        <ShieldAlert className="h-3 w-3" /> Tip: Use “Template” for the exact Excel columns the importer expects.
+      </div>
     </div>
   );
 }

@@ -13,12 +13,14 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as PersonsRouteImport } from './routes/persons'
 import { Route as MapRouteImport } from './routes/map'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as LinksRouteImport } from './routes/links'
 import { Route as CopilotRouteImport } from './routes/copilot'
 import { Route as CasesRouteImport } from './routes/cases'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as AlertsRouteImport } from './routes/alerts'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminRbacRouteImport } from './routes/admin.rbac'
 
 const SettingsRoute = SettingsRouteImport.update({
@@ -39,6 +41,11 @@ const PersonsRoute = PersonsRouteImport.update({
 const MapRoute = MapRouteImport.update({
   id: '/map',
   path: '/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LinksRoute = LinksRouteImport.update({
@@ -71,6 +78,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/admin/users',
+  path: '/admin/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminRbacRoute = AdminRbacRouteImport.update({
   id: '/admin/rbac',
   path: '/admin/rbac',
@@ -84,11 +96,13 @@ export interface FileRoutesByFullPath {
   '/cases': typeof CasesRoute
   '/copilot': typeof CopilotRoute
   '/links': typeof LinksRoute
+  '/login': typeof LoginRoute
   '/map': typeof MapRoute
   '/persons': typeof PersonsRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
   '/admin/rbac': typeof AdminRbacRoute
+  '/admin/users': typeof AdminUsersRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -97,11 +111,13 @@ export interface FileRoutesByTo {
   '/cases': typeof CasesRoute
   '/copilot': typeof CopilotRoute
   '/links': typeof LinksRoute
+  '/login': typeof LoginRoute
   '/map': typeof MapRoute
   '/persons': typeof PersonsRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
   '/admin/rbac': typeof AdminRbacRoute
+  '/admin/users': typeof AdminUsersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -111,11 +127,13 @@ export interface FileRoutesById {
   '/cases': typeof CasesRoute
   '/copilot': typeof CopilotRoute
   '/links': typeof LinksRoute
+  '/login': typeof LoginRoute
   '/map': typeof MapRoute
   '/persons': typeof PersonsRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
   '/admin/rbac': typeof AdminRbacRoute
+  '/admin/users': typeof AdminUsersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -126,11 +144,13 @@ export interface FileRouteTypes {
     | '/cases'
     | '/copilot'
     | '/links'
+    | '/login'
     | '/map'
     | '/persons'
     | '/reports'
     | '/settings'
     | '/admin/rbac'
+    | '/admin/users'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -139,11 +159,13 @@ export interface FileRouteTypes {
     | '/cases'
     | '/copilot'
     | '/links'
+    | '/login'
     | '/map'
     | '/persons'
     | '/reports'
     | '/settings'
     | '/admin/rbac'
+    | '/admin/users'
   id:
     | '__root__'
     | '/'
@@ -152,11 +174,13 @@ export interface FileRouteTypes {
     | '/cases'
     | '/copilot'
     | '/links'
+    | '/login'
     | '/map'
     | '/persons'
     | '/reports'
     | '/settings'
     | '/admin/rbac'
+    | '/admin/users'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -166,11 +190,13 @@ export interface RootRouteChildren {
   CasesRoute: typeof CasesRoute
   CopilotRoute: typeof CopilotRoute
   LinksRoute: typeof LinksRoute
+  LoginRoute: typeof LoginRoute
   MapRoute: typeof MapRoute
   PersonsRoute: typeof PersonsRoute
   ReportsRoute: typeof ReportsRoute
   SettingsRoute: typeof SettingsRoute
   AdminRbacRoute: typeof AdminRbacRoute
+  AdminUsersRoute: typeof AdminUsersRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -201,6 +227,13 @@ declare module '@tanstack/react-router' {
       path: '/map'
       fullPath: '/map'
       preLoaderRoute: typeof MapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/links': {
@@ -245,6 +278,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/admin/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/rbac': {
       id: '/admin/rbac'
       path: '/admin/rbac'
@@ -262,11 +302,13 @@ const rootRouteChildren: RootRouteChildren = {
   CasesRoute: CasesRoute,
   CopilotRoute: CopilotRoute,
   LinksRoute: LinksRoute,
+  LoginRoute: LoginRoute,
   MapRoute: MapRoute,
   PersonsRoute: PersonsRoute,
   ReportsRoute: ReportsRoute,
   SettingsRoute: SettingsRoute,
   AdminRbacRoute: AdminRbacRoute,
+  AdminUsersRoute: AdminUsersRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

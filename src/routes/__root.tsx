@@ -12,6 +12,8 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { DataProvider } from "@/lib/data-store";
+import { AuthProvider } from "@/lib/auth";
+import { RouteGuard } from "@/components/app/RouteGuard";
 import { Toaster } from "@/components/ui/sonner";
 
 
@@ -89,11 +91,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
+      { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+    ],
+    scripts: [
+      { type: "module", src: "https://unpkg.com/@lottiefiles/dotlottie-wc@0.9.14/dist/dotlottie-wc.js" },
     ],
   }),
   shellComponent: RootShell,
@@ -121,11 +123,14 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <DataProvider>
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
-        <Toaster />
-      </DataProvider>
+      <AuthProvider>
+        <DataProvider>
+          <RouteGuard>
+            <Outlet />
+          </RouteGuard>
+          <Toaster />
+        </DataProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

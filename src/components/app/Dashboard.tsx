@@ -19,6 +19,7 @@ import {
 import { Activity, Clock, MapPin, ShieldAlert } from "lucide-react";
 import { useCases, type CaseRecord } from "@/lib/data-store";
 import { DataToolbar } from "@/components/app/DataToolbar";
+import { AppLoader } from "@/components/app/AppLoader";
 
 const CHART_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 
@@ -43,7 +44,8 @@ function buildTrend(cases: CaseRecord[]) {
 }
 
 export function Dashboard() {
-  const { cases } = useCases();
+  const { cases, loading } = useCases();
+
 
   const kpis = useMemo(() => {
     const total = cases.length;
@@ -79,6 +81,14 @@ export function Dashboard() {
     () => [...cases].sort((a, b) => b.registeredDate.localeCompare(a.registeredDate)).slice(0, 6),
     [cases],
   );
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center">
+        <AppLoader label="Loading FIR intelligence…" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 md:p-6 space-y-6">

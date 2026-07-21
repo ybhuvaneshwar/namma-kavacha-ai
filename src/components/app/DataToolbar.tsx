@@ -79,9 +79,9 @@ export function DataToolbar() {
       <Button
         variant="ghost"
         size="sm"
-        onClick={() => {
-          reset();
-          toast("Reset to sample dataset");
+        onClick={async () => {
+          await reset();
+          toast("Reset to seeded dataset");
         }}
       >
         <RotateCcw className="mr-1.5 h-4 w-4" /> Reset

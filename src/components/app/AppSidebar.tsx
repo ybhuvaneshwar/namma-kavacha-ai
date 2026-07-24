@@ -20,7 +20,7 @@ const primary = [
 
 const intel = [
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
-  { title: "AI Copilot", url: "/copilot", icon: Sparkles },
+  { title: "Kavacha AI", url: "/copilot", icon: Sparkles },
   { title: "Alerts", url: "/alerts", icon: Bell },
   { title: "Reports", url: "/reports", icon: ScrollText },
 ];

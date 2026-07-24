@@ -58,7 +58,7 @@ export function TopBar({ onOpenCopilot, eyebrow = "Command Center", title = "Sta
         className="bg-primary text-primary-foreground hover:opacity-90 shadow-[var(--shadow-glow)]"
       >
         <Sparkles className="mr-1.5 h-4 w-4" />
-        AI Copilot
+        Kavacha AI
       </Button>
 
       <Button variant="ghost" size="icon" className="relative">

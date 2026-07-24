@@ -67,8 +67,9 @@ function KavachaAIPage() {
     <AppShell eyebrow="AI" title="Kavacha AI">
       <div className="space-y-6 p-6">
         <PageHeader
-          title={<span className="flex items-center gap-2"><span className="gradient-text">Kavacha AI</span> <Badge variant="secondary" className="text-[10px]">Live · {cases.length.toLocaleString()} FIRs</Badge></span>}
+          title="Kavacha AI"
           description="Grounded reasoning across the live FIR registry — pattern detection, similar-case discovery, chargesheet drafting."
+          actions={<Badge variant="secondary" className="text-[10px]">Live · {cases.length.toLocaleString()} FIRs</Badge>}
         />
 
         <div className="grid gap-6 lg:grid-cols-[1fr_300px]">

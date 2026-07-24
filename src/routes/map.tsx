@@ -1,71 +1,66 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
 import { AppShell } from "@/components/app/AppShell";
 import { PageHeader } from "@/components/app/PageHeader";
 import { DataToolbar } from "@/components/app/DataToolbar";
 import { AppLoader } from "@/components/app/AppLoader";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useCases, type CaseRecord } from "@/lib/data-store";
+import { useCases } from "@/lib/data-store";
+import { Search } from "lucide-react";
+
+const LeafletMap = lazy(() => import("@/components/app/LeafletMap"));
 
 export const Route = createFileRoute("/map")({
   head: () => ({
     meta: [
       { title: "Crime Map — Namma Kavacha" },
-      { name: "description", content: "Geospatial intelligence view of incidents from the live FIR registry." },
+      { name: "description", content: "Live geospatial intelligence across India — district-level FIR heatmap with real-time updates." },
     ],
   }),
   component: MapPage,
 });
 
-const statusStyle: Record<string, { dot: string; ring: string; label: string }> = {
-  "Under Investigation": { dot: "bg-amber-400", ring: "shadow-[0_0_14px_rgba(251,191,36,0.7)]", label: "Under Investigation" },
-  "Chargesheet Filed": { dot: "bg-blue-400", ring: "shadow-[0_0_14px_rgba(96,165,250,0.6)]", label: "Chargesheet Filed" },
-  Closed: { dot: "bg-emerald-400", ring: "shadow-[0_0_12px_rgba(52,211,153,0.5)]", label: "Closed" },
+const statusStyle: Record<string, { dot: string; label: string }> = {
+  "Under Investigation": { dot: "bg-amber-400", label: "Under Investigation" },
+  "Chargesheet Filed": { dot: "bg-blue-400", label: "Chargesheet Filed" },
+  Closed: { dot: "bg-emerald-400", label: "Closed" },
 };
-
-const gravityStyle: Record<string, string> = {
-  Serious: "border-destructive/60 text-destructive",
-  "Less Serious": "border-warning/50 text-warning",
-};
-
-function project(c: CaseRecord, b: { minLat: number; maxLat: number; minLng: number; maxLng: number }) {
-  const latR = b.maxLat - b.minLat || 1;
-  const lngR = b.maxLng - b.minLng || 1;
-  const left = ((c.longitude - b.minLng) / lngR) * 90 + 5;
-  const top = (1 - (c.latitude - b.minLat) / latR) * 90 + 5;
-  return { top: `${top}%`, left: `${left}%` };
-}
-
-const MAX_PINS = 800;
 
 function MapPage() {
   const { cases, loading } = useCases();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [districtFilter, setDistrictFilter] = useState<string>("all");
+  const [query, setQuery] = useState("");
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => { setHydrated(true); }, []);
 
   const categories = useMemo(() => Array.from(new Set(cases.map(c => c.crimeCategory))).sort(), [cases]);
+  const districts = useMemo(() => Array.from(new Set(cases.map(c => c.district))).sort(), [cases]);
 
-  const filtered = useMemo(() => cases.filter(c => {
-    if (statusFilter !== "all" && c.status !== statusFilter) return false;
-    if (categoryFilter !== "all" && c.crimeCategory !== categoryFilter) return false;
-    return true;
-  }), [cases, statusFilter, categoryFilter]);
-
-  const plotted = useMemo(() => filtered.slice(0, MAX_PINS), [filtered]);
-
-  const bounds = useMemo(() => {
-    if (!plotted.length) return { minLat: 12, maxLat: 14, minLng: 77, maxLng: 78 };
-    const lats = plotted.map(c => c.latitude);
-    const lngs = plotted.map(c => c.longitude);
-    return { minLat: Math.min(...lats), maxLat: Math.max(...lats), minLng: Math.min(...lngs), maxLng: Math.max(...lngs) };
-  }, [plotted]);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return cases.filter(c => {
+      if (statusFilter !== "all" && c.status !== statusFilter) return false;
+      if (categoryFilter !== "all" && c.crimeCategory !== categoryFilter) return false;
+      if (districtFilter !== "all" && c.district !== districtFilter) return false;
+      if (q) {
+        const hay = `${c.firNo ?? ""} ${c.crimeNo} ${c.crimeCategory} ${c.crimeSubType} ${c.district} ${c.policeStation} ${c.accusedName} ${c.victimName} ${c.briefFacts}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [cases, statusFilter, categoryFilter, districtFilter, query]);
 
   const hotspots = useMemo(() => {
     const map = new Map<string, number>();
     for (const c of filtered) map.set(c.district, (map.get(c.district) ?? 0) + 1);
-    return Array.from(map.entries()).map(([d, count]) => ({ district: d, count })).sort((a, b) => b.count - a.count).slice(0, 12);
+    return Array.from(map.entries()).map(([district, count]) => ({ district, count })).sort((a, b) => b.count - a.count).slice(0, 15);
   }, [filtered]);
 
   const byCategory = useMemo(() => {
@@ -75,128 +70,115 @@ function MapPage() {
   }, [filtered]);
 
   return (
-    <AppShell eyebrow="Geospatial" title="Statewide Crime Map">
+    <AppShell eyebrow="Geospatial" title="Crime Map · India">
       <div className="space-y-6 p-6">
         <PageHeader
-          title="Crime Map · Intelligence"
-          description={`Plotting ${plotted.length.toLocaleString()} of ${filtered.length.toLocaleString()} filtered incidents (of ${cases.length.toLocaleString()} total).`}
+          title="Crime Map · Live Intelligence"
+          description={`${filtered.length.toLocaleString()} of ${cases.length.toLocaleString()} FIRs plotted across India (real-time — updates as data changes).`}
           actions={<DataToolbar />}
         />
 
-        <Card className="glass-panel p-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[200px]"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="Under Investigation">Under Investigation</SelectItem>
-                <SelectItem value="Chargesheet Filed">Chargesheet Filed</SelectItem>
-                <SelectItem value="Closed">Closed</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-[220px]"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All categories</SelectItem>
-                {categories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-        </Card>
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+          <Card className="glass-panel p-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative flex-1 min-w-[220px]">
+                <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search FIR, accused, victim, brief facts…" className="pl-8" />
+              </div>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-[190px]"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All statuses</SelectItem>
+                  <SelectItem value="Under Investigation">Under Investigation</SelectItem>
+                  <SelectItem value="Chargesheet Filed">Chargesheet Filed</SelectItem>
+                  <SelectItem value="Closed">Closed</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="w-[200px]"><SelectValue placeholder="Category" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All categories</SelectItem>
+                  {categories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={districtFilter} onValueChange={setDistrictFilter}>
+                <SelectTrigger className="w-[200px]"><SelectValue placeholder="District" /></SelectTrigger>
+                <SelectContent className="max-h-[300px]">
+                  <SelectItem value="all">All districts</SelectItem>
+                  {districts.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </Card>
+        </motion.div>
 
         <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-          <Card className="glass-panel relative overflow-hidden h-[560px]">
-            {loading && (
-              <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/70 backdrop-blur">
-                <AppLoader label="Loading geospatial data…" />
-              </div>
-            )}
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  "radial-gradient(circle at 40% 45%, oklch(0.32 0.09 258 / 0.5), transparent 50%), radial-gradient(circle at 55% 55%, oklch(0.4 0.12 200 / 0.35), transparent 55%), linear-gradient(135deg, oklch(0.14 0.03 258), oklch(0.1 0.02 258))",
-              }}
-            />
-            <svg className="absolute inset-0 h-full w-full opacity-20" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="currentColor" strokeWidth="0.5" />
-                </pattern>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#grid)" />
-            </svg>
-
-            {plotted.map((c) => {
-              const pos = project(c, bounds);
-              const st = statusStyle[c.status] ?? statusStyle["Under Investigation"];
-              return (
-                <div key={c.id} className="absolute group" style={pos}>
-                  <div className={`h-2 w-2 rounded-full ${st.dot} ${st.ring}`} />
-                  <div className="pointer-events-none absolute left-4 top-0 z-10 whitespace-nowrap rounded border border-border/60 bg-background/95 px-2 py-1 text-[10px] backdrop-blur opacity-0 group-hover:opacity-100 transition">
-                    <div className="font-mono">{c.firNo || c.crimeNo}</div>
-                    <div>{c.policeStation} · {c.crimeCategory}</div>
-                    <div className="text-muted-foreground max-w-[240px] truncate">{c.briefFacts}</div>
-                  </div>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}>
+            <Card className="glass-panel relative overflow-hidden h-[620px] p-0">
+              {(loading || !hydrated) && (
+                <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/80 backdrop-blur">
+                  <AppLoader label="Loading India crime map…" />
                 </div>
-              );
-            })}
+              )}
+              {hydrated && (
+                <Suspense fallback={<div className="absolute inset-0 flex items-center justify-center"><AppLoader label="Initializing map…" /></div>}>
+                  <LeafletMap cases={filtered} />
+                </Suspense>
+              )}
 
-            {/* Legend (top-left) */}
-            <div className="absolute top-4 left-4 z-10 space-y-3 rounded-md border border-border/60 bg-background/85 p-3 text-[11px] backdrop-blur">
-              <div>
-                <div className="mb-1.5 text-[10px] uppercase tracking-widest text-muted-foreground">Case status</div>
-                <div className="flex flex-col gap-1.5">
+              <div className="absolute top-3 left-3 z-[500] space-y-2 rounded-md border border-border/60 bg-background/85 p-3 text-[11px] backdrop-blur pointer-events-none">
+                <div>
+                  <div className="mb-1 text-[10px] uppercase tracking-widest text-muted-foreground">Legend</div>
                   {Object.entries(statusStyle).map(([label, s]) => (
                     <div key={label} className="flex items-center gap-1.5">
-                      <span className={`h-2 w-2 rounded-full ${s.dot} ${s.ring}`} /> {label}
+                      <span className={`h-2 w-2 rounded-full ${s.dot}`} /> {label}
                     </div>
                   ))}
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <span className="h-3 w-3 rounded-full border border-cyan-400/70 bg-cyan-500/30" /> District heat
+                  </div>
                 </div>
               </div>
-              <div>
-                <div className="mb-1.5 text-[10px] uppercase tracking-widest text-muted-foreground">Top categories</div>
-                <div className="flex flex-col gap-1">
+            </Card>
+          </motion.div>
+
+          <motion.div initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.35, delay: 0.05 }}>
+            <Card className="glass-panel p-4">
+              <h3 className="text-sm font-semibold">District hotspots</h3>
+              <p className="text-xs text-muted-foreground">Ranked by filtered FIR count · live</p>
+              <div className="mt-4 space-y-2 max-h-[300px] overflow-y-auto pr-1">
+                {hotspots.map((d, i) => (
+                  <motion.button
+                    key={d.district}
+                    onClick={() => setDistrictFilter(d.district)}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2, delay: i * 0.02 }}
+                    className="w-full flex items-center justify-between rounded-md border border-border/50 bg-muted/20 p-3 text-left hover:border-primary/50 hover:bg-primary/5 transition"
+                  >
+                    <div>
+                      <div className="text-sm font-medium">{d.district}</div>
+                      <div className="text-[11px] text-muted-foreground">{d.count} FIRs</div>
+                    </div>
+                    <Badge variant="outline" className="text-primary border-primary/30">#{i + 1}</Badge>
+                  </motion.button>
+                ))}
+                {!hotspots.length && <div className="text-xs text-muted-foreground py-6 text-center">No data yet.</div>}
+              </div>
+
+              <div className="mt-4 border-t border-border/50 pt-3">
+                <h4 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">Top categories</h4>
+                <div className="space-y-1.5">
                   {byCategory.map(([name, count]) => (
-                    <div key={name} className="flex items-center justify-between gap-4">
-                      <span>{name}</span>
+                    <div key={name} className="flex items-center justify-between text-xs">
+                      <span className="truncate">{name}</span>
                       <span className="font-mono text-muted-foreground">{count}</span>
                     </div>
                   ))}
                 </div>
               </div>
-              <div>
-                <div className="mb-1.5 text-[10px] uppercase tracking-widest text-muted-foreground">Gravity</div>
-                <div className="flex gap-1.5">
-                  {Object.entries(gravityStyle).map(([label, cls]) => (
-                    <Badge key={label} variant="outline" className={cls}>{label}</Badge>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Attribution */}
-            <div className="absolute bottom-2 right-3 z-10 text-[10px] text-muted-foreground/70">
-              Karnataka geo-grid · display capped at {MAX_PINS} pins
-            </div>
-          </Card>
-
-          <Card className="glass-panel p-4">
-            <h3 className="text-sm font-semibold">Station hotspots</h3>
-            <p className="text-xs text-muted-foreground">Ranked by filtered FIR count</p>
-            <div className="mt-4 space-y-2 max-h-[440px] overflow-y-auto pr-1">
-              {hotspots.map((d, i) => (
-                <div key={d.district} className="flex items-center justify-between rounded-md border border-border/50 bg-muted/20 p-3">
-                  <div>
-                    <div className="text-sm font-medium">{d.district}</div>
-                    <div className="text-[11px] text-muted-foreground">{d.count} FIRs</div>
-                  </div>
-                  <Badge variant="outline" className="text-primary border-primary/30">#{i + 1}</Badge>
-                </div>
-              ))}
-              {!hotspots.length && <div className="text-xs text-muted-foreground py-6 text-center">No data yet.</div>}
-            </div>
-          </Card>
+            </Card>
+          </motion.div>
         </div>
       </div>
     </AppShell>

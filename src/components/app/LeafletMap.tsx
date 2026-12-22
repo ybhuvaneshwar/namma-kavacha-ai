@@ -64,22 +64,16 @@ export default function LeafletMap({ cases, onSelect }: Props) {
       worldCopyJump={false}
     >
       <LayersControl position="topright">
-        <LayersControl.BaseLayer checked name="Dark">
-          <TileLayer
-            attribution='&copy; <a href="https://carto.com/">CARTO</a> &copy; OSM'
-            url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-          />
-        </LayersControl.BaseLayer>
         <LayersControl.BaseLayer name="Satellite">
           <TileLayer
             attribution="Tiles &copy; Esri"
             url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
           />
         </LayersControl.BaseLayer>
-        <LayersControl.BaseLayer name="OSM">
+        <LayersControl.BaseLayer checked name="OpenStreetMap">
           <TileLayer
-            attribution="&copy; OpenStreetMap"
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
         </LayersControl.BaseLayer>
 
